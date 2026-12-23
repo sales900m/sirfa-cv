@@ -78,7 +78,7 @@ nav.main a:hover{color:var(--brand-dark)}
 .hero-note{font-size:.9rem;color:var(--muted);margin-top:14px}
 
 /* مشهد السيرة */
-.scene{position:relative;max-width:520px;margin-inline:auto;width:100%}
+.scene{position:relative;max-width:520px;margin-inline:auto;width:100%;padding-bottom:34px;padding-top:16px}
 .cv-doc{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:26px 26px 22px;position:relative}
 .cv-doc::before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:6px;background:var(--brand);border-radius:18px 0 0 18px}
 [dir=rtl] .cv-doc::before{border-radius:0 18px 18px 0}
@@ -285,7 +285,7 @@ pre.code{direction:ltr;text-align:left;background:var(--ink);color:#e9e2d2;borde
 /* إصلاحات مراجعة الجولة الأولى */
 .skip-link{position:absolute;top:0;transform:translateY(-110%);inset-inline-start:16px;z-index:90;background:var(--ink);color:#fff;padding:12px 20px;border-radius:0 0 12px 12px;text-decoration:none;font-weight:600;transition:transform .2s}
 .skip-link:focus{transform:none;color:#fff}
-.row-tag{background:var(--brand);color:#fff;font-size:.75rem;font-weight:700;border-radius:999px;padding:2px 10px;vertical-align:middle}
+.row-tag{background:var(--sand);color:var(--ink);font-size:.8rem;font-weight:700;border-radius:999px;padding:3px 12px;vertical-align:middle;white-space:nowrap;margin-inline-start:6px}
 .toast button{background:var(--sand);color:#231a04;border:0;border-radius:8px;font-family:inherit;font-weight:700;padding:10px 18px;min-height:44px;cursor:pointer;margin-inline-start:8px}
 .plan h3.pname{margin:0}
 @media(max-width:979px){
