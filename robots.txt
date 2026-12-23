@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sales900m.github.io/sirfa-cv/sitemap.xml
