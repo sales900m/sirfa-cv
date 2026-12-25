@@ -106,12 +106,17 @@
       if (on) {
         /* التكبير نحو نقطة النقر (أو المنتصف أفقيًا عند الزر/لوحة المفاتيح) */
         var maxX = scroll.scrollWidth - scroll.clientWidth;
-        var rtl = document.documentElement.dir === "rtl";
-        /* ratioX مقاسة من يسار المحتوى؛ في RTL أصل التمرير من اليمين وscrollLeft سالب */
-        var frac = rtl ? 1 - ratioX : ratioX;
-        var targetX = frac * scroll.scrollWidth - scroll.clientWidth / 2;
-        targetX = Math.max(0, Math.min(maxX, targetX));
-        scroll.scrollLeft = rtl ? -targetX : targetX;
+        var rtl = getComputedStyle(scroll).direction === "rtl";
+        if (!point) {
+          /* زر/لوحة مفاتيح: ابدأ من جهة القراءة (يمين العربية، يسار الإنجليزية) */
+          scroll.scrollLeft = 0;
+        } else {
+          /* ratioX مقاسة من يسار المحتوى؛ في RTL أصل التمرير من اليمين وscrollLeft سالب */
+          var frac = rtl ? 1 - ratioX : ratioX;
+          var targetX = frac * scroll.scrollWidth - scroll.clientWidth / 2;
+          targetX = Math.max(0, Math.min(maxX, targetX));
+          scroll.scrollLeft = rtl ? -targetX : targetX;
+        }
         if (point) {
           var maxY = scroll.scrollHeight - scroll.clientHeight;
           scroll.scrollTop = Math.max(0, Math.min(maxY,
