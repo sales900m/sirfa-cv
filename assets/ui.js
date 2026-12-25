@@ -24,8 +24,7 @@
       }
       var body = dlg.querySelector(".v2-dialog-body");
       if (body) body.scrollTop = 0;
-      resetGalZoom();
-    } else {
+    } else if (btn.getAttribute("data-move")) {
       var node = document.getElementById(btn.getAttribute("data-move"));
       if (!node) return;
       moved = node;
@@ -34,7 +33,8 @@
       dlg.querySelector("[data-dialog-slot]").appendChild(node);
     }
     dlg.showModal();
-    updateScrollCue(); /* بعد الإظهار: قبلها أبعاد الحاوية صفر فيُحسب المؤشر خطأً */
+    /* بعد الإظهار: قبلها أبعاد الحاوية صفر فيُحسب المؤشر خطأً */
+    zooms.forEach(function (z) { if (dlg.contains(z.scroll)) z.reset(); });
     var close = dlg.querySelector("[data-close-dialog]");
     if (close) close.focus();
   }
@@ -61,118 +61,133 @@
     });
   });
 
-  /* ---------- تكبير حقيقي 200% داخل حوار المعرض: نقرة/زر/لوحة مفاتيح + تمرير وسحب ---------- */
-  var zoomScroll = document.getElementById("gal-zoom-scroll");
-  var zoomToggle = document.getElementById("gal-zoom-toggle");
-  var zoomBtn = document.getElementById("gal-zoom-btn");
-  var zoomBtnTxt = document.getElementById("gal-zoom-btn-txt");
-  var zoomHint = document.getElementById("gal-zoom-hint");
-  var zoomFrame = zoomScroll ? zoomScroll.parentNode : null;
-  var zoomed = false, suppressClickUntil = 0;
+  /* ---------- تكبير حقيقي 200%: معرض النماذج + ملفات باقة التوظيف الأربعة ----------
+     كل منطقة تمرير [data-zoom-scroll] نسخة مستقلة: نقرة/زر/Enter + تمرير وسحب */
+  var zooms = [];
+  function makeZoom(scroll) {
+    var scope = scroll.closest(".docs-panel, .gal-dialog-body") || scroll.parentNode;
+    var toggle = scope.querySelector("[data-zoom-toggle]");
+    var btn = scope.querySelector("[data-zoom-btn]");
+    var btnTxt = scope.querySelector("[data-zoom-btn-txt]");
+    var hint = scope.querySelector("[data-zoom-hint]");
+    var frame = scroll.parentNode;
+    var zoomed = false, suppressClickUntil = 0;
 
-  function updateScrollCue() {
-    if (!zoomScroll || !zoomFrame) return;
-    var atEnd = zoomScroll.scrollTop + zoomScroll.clientHeight >= zoomScroll.scrollHeight - 4;
-    zoomFrame.classList.toggle("at-end", atEnd);
-  }
-  function setZoom(on, point) {
-    if (!zoomScroll) return;
-    var ratioX = 0.5, ratioY = 0;
-    if (point) {
-      var r = zoomScroll.getBoundingClientRect();
-      ratioX = (point.x - r.left + Math.abs(zoomScroll.scrollLeft)) / Math.max(1, zoomScroll.scrollWidth);
-      ratioY = (point.y - r.top + zoomScroll.scrollTop) / Math.max(1, zoomScroll.scrollHeight);
+    function updateCue() {
+      var atEnd = scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 4;
+      frame.classList.toggle("at-end", atEnd);
+      /* حبة «مرّر لأسفل» تختفي بعد أول تمرير فلا تحجب سطرًا باستمرار */
+      frame.classList.toggle("scrolled", scroll.scrollTop > 24);
     }
-    zoomed = on;
-    zoomScroll.classList.toggle("is-zoomed", on);
-    [zoomToggle, zoomBtn].forEach(function (b) {
-      if (b) b.setAttribute("aria-pressed", on ? "true" : "false");
-    });
-    if (zoomToggle) zoomToggle.setAttribute("aria-label", on
-      ? "إعادة السيرة إلى ملاءمة العرض" : "تكبير السيرة إلى 200 بالمئة لقراءتها");
-    if (zoomBtnTxt) zoomBtnTxt.textContent = on ? "ملاءمة العرض" : "تكبير 200%";
-    if (zoomHint) zoomHint.textContent = on
-      ? "مكبّرة 200% — مرّر للقراءة، وانقر الصورة للعودة"
-      : "انقر الصورة للتكبير ومرّر للقراءة";
-    if (on) {
-      /* التكبير نحو نقطة النقر (أو المنتصف أفقيًا عند الزر/لوحة المفاتيح) */
-      var maxX = zoomScroll.scrollWidth - zoomScroll.clientWidth;
-      var rtl = document.documentElement.dir === "rtl";
-      /* ratioX مقاسة من يسار المحتوى؛ في RTL أصل التمرير من اليمين وscrollLeft سالب */
-      var frac = rtl ? 1 - ratioX : ratioX;
-      var targetX = frac * zoomScroll.scrollWidth - zoomScroll.clientWidth / 2;
-      targetX = Math.max(0, Math.min(maxX, targetX));
-      zoomScroll.scrollLeft = rtl ? -targetX : targetX;
+    function setZoom(on, point) {
+      var ratioX = 0.5, ratioY = 0;
       if (point) {
-        var maxY = zoomScroll.scrollHeight - zoomScroll.clientHeight;
-        zoomScroll.scrollTop = Math.max(0, Math.min(maxY,
-          ratioY * zoomScroll.scrollHeight - zoomScroll.clientHeight / 2));
+        var r = scroll.getBoundingClientRect();
+        ratioX = (point.x - r.left + Math.abs(scroll.scrollLeft)) / Math.max(1, scroll.scrollWidth);
+        ratioY = (point.y - r.top + scroll.scrollTop) / Math.max(1, scroll.scrollHeight);
       }
-    } else {
-      zoomScroll.scrollLeft = 0;
+      var wasZoomed = zoomed;
+      zoomed = on;
+      scroll.classList.toggle("is-zoomed", on);
+      [toggle, btn].forEach(function (b) {
+        if (b) b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      if (toggle) {
+        var base = toggle.getAttribute("data-zoom-label") || toggle.getAttribute("aria-label") || "";
+        if (!toggle.getAttribute("data-zoom-label")) toggle.setAttribute("data-zoom-label", base);
+        toggle.setAttribute("aria-label", on
+          ? base.replace(/^تكبير/, "إعادة").replace(/إلى 200 بالمئة لقراءتها$/, "إلى ملاءمة العرض")
+          : base);
+      }
+      if (btnTxt) btnTxt.textContent = on ? "ملاءمة العرض" : "تكبير 200%";
+      if (hint) hint.textContent = on
+        ? "مكبّرة 200% — مرّر للقراءة، وانقر الصورة للعودة"
+        : "انقر الصورة للتكبير ومرّر للقراءة";
+      if (on) {
+        /* التكبير نحو نقطة النقر (أو المنتصف أفقيًا عند الزر/لوحة المفاتيح) */
+        var maxX = scroll.scrollWidth - scroll.clientWidth;
+        var rtl = document.documentElement.dir === "rtl";
+        /* ratioX مقاسة من يسار المحتوى؛ في RTL أصل التمرير من اليمين وscrollLeft سالب */
+        var frac = rtl ? 1 - ratioX : ratioX;
+        var targetX = frac * scroll.scrollWidth - scroll.clientWidth / 2;
+        targetX = Math.max(0, Math.min(maxX, targetX));
+        scroll.scrollLeft = rtl ? -targetX : targetX;
+        if (point) {
+          var maxY = scroll.scrollHeight - scroll.clientHeight;
+          scroll.scrollTop = Math.max(0, Math.min(maxY,
+            ratioY * scroll.scrollHeight - scroll.clientHeight / 2));
+        }
+      } else {
+        scroll.scrollLeft = 0;
+        /* إلغاء التكبير: حافظ على موضع القراءة تقريبًا بدل القفز لموضع مضاعف */
+        if (wasZoomed) scroll.scrollTop = scroll.scrollTop / 2;
+      }
+      updateCue();
     }
-    updateScrollCue();
-  }
-  function resetGalZoom() {
-    if (!zoomScroll) return;
-    setZoom(false);
-    zoomScroll.scrollTop = 0;
-    updateScrollCue();
-  }
-  if (zoomScroll && zoomToggle) {
-    zoomToggle.addEventListener("click", function (e) {
-      if (Date.now() < suppressClickUntil) { suppressClickUntil = 0; return; }
-      /* نقرة لوحة المفاتيح إحداثياتها صفر: كبّر نحو المنتصف */
-      var point = (e.clientX || e.clientY) ? { x: e.clientX, y: e.clientY } : null;
-      setZoom(!zoomed, point);
-    });
-    /* لوحة المفاتيح صراحة: Enter/مسافة على الصورة تبدّل التكبير (ونكبح نقرة التفعيل الأصلية) */
-    zoomToggle.addEventListener("keydown", function (e) {
-      if ((e.key === "Enter" || e.key === " ") && !e.repeat) {
-        e.preventDefault();
-        suppressClickUntil = Date.now() + 400;
-        setZoom(!zoomed, null);
-      }
-    });
-    if (zoomBtn) zoomBtn.addEventListener("click", function () { setZoom(!zoomed, null); });
-    var galImg = document.getElementById("gal-dialog-img");
-    if (galImg) galImg.addEventListener("load", updateScrollCue);
-    zoomScroll.addEventListener("scroll", updateScrollCue, { passive: true });
+    function reset() { setZoom(false); scroll.scrollTop = 0; updateCue(); }
+    if (toggle) {
+      toggle.addEventListener("click", function (e) {
+        if (Date.now() < suppressClickUntil) { suppressClickUntil = 0; return; }
+        /* نقرة لوحة المفاتيح إحداثياتها صفر: كبّر نحو المنتصف */
+        var point = (e.clientX || e.clientY) ? { x: e.clientX, y: e.clientY } : null;
+        setZoom(!zoomed, point);
+      });
+      /* لوحة المفاتيح صراحة: Enter/مسافة على الصورة تبدّل التكبير (ونكبح نقرة التفعيل الأصلية) */
+      toggle.addEventListener("keydown", function (e) {
+        if ((e.key === "Enter" || e.key === " ") && !e.repeat) {
+          e.preventDefault();
+          suppressClickUntil = Date.now() + 400;
+          setZoom(!zoomed, null);
+        }
+      });
+    }
+    if (btn) btn.addEventListener("click", function () { setZoom(!zoomed, null); });
+    var img = scope.querySelector("[data-zoom-img]");
+    if (img) img.addEventListener("load", updateCue);
+    scroll.addEventListener("scroll", updateCue, { passive: true });
     /* سحب بالفأرة للتحريك أثناء التكبير (اللمس يمرّر طبيعيًا) */
     var drag = null;
-    zoomScroll.addEventListener("pointerdown", function (e) {
+    scroll.addEventListener("pointerdown", function (e) {
       if (e.pointerType !== "mouse" || !zoomed) return;
-      drag = { x: e.clientX, y: e.clientY, sl: zoomScroll.scrollLeft, st: zoomScroll.scrollTop, moved: false };
+      drag = { x: e.clientX, y: e.clientY, sl: scroll.scrollLeft, st: scroll.scrollTop, moved: false };
     });
-    zoomScroll.addEventListener("pointermove", function (e) {
+    scroll.addEventListener("pointermove", function (e) {
       if (!drag) return;
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!drag.moved && Math.hypot(dx, dy) > 6) {
         drag.moved = true;
-        zoomScroll.classList.add("is-dragging");
-        try { zoomScroll.setPointerCapture(e.pointerId); } catch (err) {}
+        scroll.classList.add("is-dragging");
+        try { scroll.setPointerCapture(e.pointerId); } catch (err) {}
       }
       if (drag.moved) {
-        zoomScroll.scrollLeft = drag.sl - dx;
-        zoomScroll.scrollTop = drag.st - dy;
+        scroll.scrollLeft = drag.sl - dx;
+        scroll.scrollTop = drag.st - dy;
       }
     });
     ["pointerup", "pointercancel"].forEach(function (ev) {
-      zoomScroll.addEventListener(ev, function () {
+      scroll.addEventListener(ev, function () {
         if (drag && drag.moved) suppressClickUntil = Date.now() + 400;
         drag = null;
-        zoomScroll.classList.remove("is-dragging");
+        scroll.classList.remove("is-dragging");
       });
     });
-    var galDlg = document.getElementById("gal-dialog");
-    if (galDlg) galDlg.addEventListener("close", resetGalZoom);
+    var z = { scroll: scroll, reset: reset, updateCue: updateCue,
+              isZoomed: function () { return zoomed; } };
+    zooms.push(z);
+    return z;
   }
+  document.querySelectorAll("[data-zoom-scroll]").forEach(makeZoom);
+  document.querySelectorAll(".v2-dialog").forEach(function (dlg) {
+    dlg.addEventListener("close", function () {
+      zooms.forEach(function (z) { if (dlg.contains(z.scroll)) z.reset(); });
+    });
+  });
 
-  /* ---------- تبويبات معرض النماذج ---------- */
+  /* ---------- التبويبات: معرض النماذج + ملفات باقة التوظيف ---------- */
   document.querySelectorAll("[data-tabs]").forEach(function (list) {
     var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
     var expand = document.getElementById("gal-expand");
-    var caption = document.getElementById("gal-caption");
+    var caption = list.querySelector("[data-sample]") ? document.getElementById("gal-caption") : null;
 
     function select(tab, focus) {
       tabs.forEach(function (t) {
@@ -201,6 +216,11 @@
         caption.appendChild(strong);
         caption.appendChild(document.createTextNode(cap));
       }
+      /* لوحة ملف باقة: أعد ضبط تكبيرها ومؤشر تمريرها عند إظهارها */
+      var shown = document.getElementById(tab.getAttribute("aria-controls"));
+      if (shown) zooms.forEach(function (z) {
+        if (shown.contains(z.scroll)) z.reset();
+      });
       if (focus) tab.focus();
     }
 
